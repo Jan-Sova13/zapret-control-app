@@ -78,11 +78,16 @@ public class SwitchToggle : Control
 /// <summary>Составная кнопка из двух отдельных секций: [значок + версия] и [«О программе»].</summary>
 public class SplitButton : Control
 {
-    Image image;
-    bool hi;
-    int hot = -1, down = -1;
+    const string RightText = "О программе";
 
-    public string LeftText = "", RightText = "О программе";
+    Image image;
+    bool hi, showRight = true;
+    int hot = -1, down = -1;
+    string leftText = "";
+    Rectangle[] segs;
+
+    public string LeftText { get => leftText; set { leftText = value; ResetSegs(); } }
+    public bool ShowRight { get => showRight; set { showRight = value; ResetSegs(); } }
 
     public event EventHandler LeftClick, RightClick;
 
@@ -94,24 +99,32 @@ public class SplitButton : Control
         Height = Ui.S(34);
     }
 
-    public Image Image { get => image; set { image = value; Invalidate(); } }
+    public Image Image { get => image; set { image = value; ResetSegs(); } }
     public bool LeftHighlight { get => hi; set { hi = value; Invalidate(); } }
+
+    void ResetSegs()
+    {
+        segs = null;
+        Invalidate();
+    }
+
+    protected override void OnResize(EventArgs e) { segs = null; base.OnResize(e); }
+    protected override void OnFontChanged(EventArgs e) { segs = null; base.OnFontChanged(e); }
 
     int TextW(string t) => TextRenderer.MeasureText(string.IsNullOrEmpty(t) ? " " : t, Font, new Size(int.MaxValue, Height), TextFormatFlags.NoPadding | TextFormatFlags.SingleLine).Width;
 
     Rectangle[] Segs()
     {
+        if (segs != null) return segs;
         int pad = Ui.S(14), gap = Ui.S(3);
-        int w0 = pad * 2 + (image != null ? Ui.S(18) + Ui.S(8) : 0) + TextW(LeftText);
+        int w0 = pad * 2 + (image != null ? Ui.S(18) + Ui.S(8) : 0) + TextW(leftText);
+        var left = new Rectangle(0, 0, w0, Height - 1);
+        if (!showRight) return segs = new[] { left };
         int w1 = pad * 2 + TextW(RightText);
-        return new[]
-        {
-            new Rectangle(0, 0, w0, Height - 1),
-            new Rectangle(w0 + gap, 0, w1, Height - 1),
-        };
+        return segs = new[] { left, new Rectangle(w0 + gap, 0, w1, Height - 1) };
     }
 
-    public int NaturalWidth() => Segs()[1].Right + 1;
+    public int NaturalWidth() => Segs()[^1].Right + 1;
     public Rectangle LeftBounds => Segs()[0];
 
     int Hit(Point pt)

@@ -126,15 +126,14 @@ public partial class MainForm
         Strategy.EnsureUserLists(cfg.ZapretPath);
         var files = Directory.GetFiles(dir, "*.txt").ToList();
         bool IsUser(string f) => Path.GetFileName(f).EndsWith("-user.txt", StringComparison.OrdinalIgnoreCase);
-        var user = files.Where(IsUser).OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList();
+        string[] userOrder = { "list-general-user.txt", "list-exclude-user.txt", "ipset-exclude-user.txt" };
         string[] stockOrder = { "list-general.txt", "list-google.txt", "list-exclude.txt", "ipset-all.txt", "ipset-exclude.txt" };
-        var stock = files.Where(f => !IsUser(f))
-            .OrderBy(f => { int i = Array.IndexOf(stockOrder, Path.GetFileName(f).ToLowerInvariant()); return i < 0 ? 99 : i; })
-            .ThenBy(f => f, StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        int Rank(string[] order, string f) { int i = Array.IndexOf(order, Path.GetFileName(f).ToLowerInvariant()); return i < 0 ? 99 : i; }
+        var user = files.Where(IsUser).OrderBy(f => Rank(userOrder, f)).ThenBy(f => f, StringComparer.OrdinalIgnoreCase).ToList();
+        var stock = files.Where(f => !IsUser(f)).OrderBy(f => Rank(stockOrder, f)).ThenBy(f => f, StringComparer.OrdinalIgnoreCase).ToList();
 
         host.Controls.Add(Caption("Свои списки", Fonts.Heading, TextC, 32));
-        var sub = Caption("Сюда вносите свои домены и адреса. Эти файлы не затираются при обновлении Zapret.", Fonts.Small, Muted, 24);
+        var sub = Caption("Сюда вносите свои домены и адреса: зелёным отмечено, что обрабатывать, красным — исключения. Эти файлы не затираются при обновлении Zapret.", Fonts.Small, Muted, 24);
         sub.Margin = Ui.Pad(0, 0, 0, 8);
         host.Controls.Add(sub);
         foreach (var f in user) AddEditorCard(host, f);
@@ -175,6 +174,13 @@ public partial class MainForm
         listsLoaded = true;
     }
 
+    /// <summary>Свои списки: зелёный — что обрабатывать, красный — исключения; стоковые без акцента.</summary>
+    Color TitleColor(string name)
+    {
+        if (!name.EndsWith("-user.txt", StringComparison.OrdinalIgnoreCase)) return TextC;
+        return IsExcludeList(name) ? DangerText : AccentLight;
+    }
+
     void AddEditorCard(VStack host, string path)
     {
         string name = Path.GetFileName(path);
@@ -184,7 +190,7 @@ public partial class MainForm
         string hint = HintFor(name);
         var card = new VStack { BackColor = Bg, Margin = Ui.Pad(0, 0, 0, 18) };
 
-        ed.Title = Caption(Describe(name), Fonts.Heading, TextC, 32);
+        ed.Title = Caption(Describe(name), Fonts.Heading, TitleColor(name), 32);
         card.Controls.Add(ed.Title);
 
         var note = new Note { Text = hint, BackColor = Surface, ForeColor = Muted, Height = Ui.S(hint.Split('\n').Length * 19 + 20), Margin = Ui.Pad(0, 0, 0, 8) };

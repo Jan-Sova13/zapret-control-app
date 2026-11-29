@@ -76,6 +76,7 @@ public partial class MainForm
             var old = btnGitHub.Image;
             btnGitHub.Image = GitHubIcon.Make(TextC, Ui.S(18));
             old?.Dispose();
+            FitVersionButton();
         }
         if (IsHandleCreated) Native.SetDarkTitleBar(Handle, P.Dark);
     }

@@ -6,8 +6,6 @@ namespace ZapretControlApp;
 public partial class MainForm : Form
 {
     const string GameFilterHelp =
-        "Игровой фильтр\n" +
-        "\n" +
         "Обычно Zapret обрабатывает только веб-трафик и голос Discord.\n" +
         "Многие онлайн-игры ходят по другим портам (1024–65535),\n" +
         "и по умолчанию Zapret их не трогает.\n" +
@@ -42,11 +40,12 @@ public partial class MainForm : Form
     string lastRouteLog;
     int[] tabMap = SimplePages;
 
-    TableLayoutPanel root, pnlWarn, footerGrid, headerInfo;
-    RoundButton btnPower, btnGameHelp, btnTrayHide, btnUpdate, btnWarnRefresh, btnWarnClose;
+    TableLayoutPanel root, pnlWarn, footerGrid, headerGrid, headerInfo;
+    FlowLayoutPanel strategyRow;
+    RoundButton btnPower, btnGameHelp, btnTrayHide, btnUpdate, btnWarnRefresh, btnWarnClose, btnCompact;
     SplitButton btnGitHub;
     SwitchToggle swAdvanced;
-    Label lblStatus, lblSub, lblWarn, lblNewVersion, lblZapretNew;
+    Label lblStatus, lblSub, lblWarn, lblNewVersion, lblZapretNew, lblStrategy;
     Dropdown cbStrategy, cbGame, cbTheme;
     TabStrip tabs;
     Panel[] pages;
@@ -81,6 +80,7 @@ public partial class MainForm : Form
         ReloadAll();
         InitWatch();
         ApplyAdvanced(cfg.AdvancedMode, false);
+        if (cfg.CompactMode) SetCompact(true);
         UpdateUi();
         RefreshWarnings(true);
 
@@ -206,6 +206,7 @@ public partial class MainForm : Form
     {
         if (!Strategy.IsValidZapretDir(cfg.ZapretPath))
         {
+            if (!silent) SetCompact(false);
             ShowPage(PgSettings);
             if (!silent) MessageBox.Show("Сначала укажите папку Zapret (или установите его кнопкой «Установить Zapret»).", AppSettings.AppName,
                 MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -328,10 +329,9 @@ public partial class MainForm : Form
             }
 
             if (force) warnDismissed = false;
-            bool show = msgs.Count > 0;
-            lblWarn.Text = show ? string.Join("   ", msgs) : "";
-            root.RowStyles[1].Height = show ? Ui.S(52) : 0;
-            pnlWarn.Visible = show;
+            string text = string.Join("   ", msgs);
+            if (lblWarn.Text != text) lblWarn.Text = text;
+            SetWarnShown(msgs.Count > 0);
         }
         catch { }
         finally { warnBusy = false; }
@@ -373,7 +373,7 @@ public partial class MainForm : Form
 
     Control BuildHeader()
     {
-        var h = Grid(2, 1);
+        var h = headerGrid = Grid(2, 1);
         h.BackColor = Surface;
         h.Padding = Ui.Pad(Ui.Margin);
         Cols(h, Abs(186), Fill());
@@ -393,6 +393,7 @@ public partial class MainForm : Form
 
         lblStatus = Caption("Zapret выключен", Fonts.Display, Muted, 36);
         lblStatus.Dock = DockStyle.Fill;
+        lblStatus.AutoEllipsis = true;
         info.Controls.Add(lblStatus, 0, 0);
 
         btnUpdate = Btn("Обновить Zapret", Accent, 180, 34);
@@ -415,11 +416,11 @@ public partial class MainForm : Form
 
         lblSub = Caption("", Fonts.Small, Muted, 26);
         lblSub.Dock = DockStyle.Fill;
+        lblSub.AutoEllipsis = true;
         info.Controls.Add(lblSub, 0, 1);
 
-
-        var row = new FlowLayoutPanel { Dock = DockStyle.Fill, BackColor = Surface, Margin = Padding.Empty, Padding = Ui.Pad(0, 4, 0, 0), WrapContents = false };
-        var l1 = Lbl("Стратегия", Muted);
+        var row = strategyRow = new FlowLayoutPanel { Dock = DockStyle.Fill, BackColor = Surface, Margin = Padding.Empty, Padding = Ui.Pad(0, 4, 0, 0), WrapContents = false };
+        var l1 = lblStrategy = Lbl("Стратегия", Muted);
         l1.Margin = Ui.Pad(0, 7, 10, 0);
         cbStrategy = Drop(280);
         cbStrategy.Margin = Ui.Pad(0, 0, 14, 0);
@@ -447,9 +448,7 @@ public partial class MainForm : Form
             RestartIfRunning();
         };
 
-        btnGameHelp = Btn("?", Line, 34, 34);
-        tip.SetToolTip(btnGameHelp, GameFilterHelp);
-        btnGameHelp.Click += (s, e) => MessageBox.Show(GameFilterHelp, "Игровой фильтр", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        btnGameHelp = HelpBtn("Игровой фильтр", GameFilterHelp);
 
         row.Controls.AddRange(new Control[] { l1, cbStrategy, cbGame, btnGameHelp });
         info.Controls.Add(row, 0, 2);
@@ -463,22 +462,23 @@ public partial class MainForm : Form
         pnlWarn = Grid(3, 1);
         pnlWarn.BackColor = WarnBg;
         pnlWarn.Visible = false;
-        Cols(pnlWarn, Fill(), Abs(116), Abs(112));
+        Cols(pnlWarn, Fill(), Abs(114), Abs(112));
 
         lblWarn = Caption("", Fonts.Body, WarnText, 52);
         lblWarn.Dock = DockStyle.Fill;
         lblWarn.Padding = Ui.Pad(Ui.Margin, 0, 8, 0);
 
         btnWarnRefresh = Btn("Обновить", WarnBtn, 104, 34);
-        btnWarnRefresh.Anchor = AnchorStyles.None;
+        btnWarnRefresh.Anchor = AnchorStyles.Left;
+        btnWarnRefresh.Margin = Ui.Pad(0, 0, 10, 0);
         btnWarnRefresh.Click += (s, e) => RefreshWarnings(true);
         btnWarnClose = Btn("Закрыть", WarnBtn, 96, 34);
-        btnWarnClose.Anchor = AnchorStyles.None;
+        btnWarnClose.Anchor = AnchorStyles.Left;
+        btnWarnClose.Margin = Ui.Pad(0, 0, Ui.Margin, 0);
         btnWarnClose.Click += (s, e) =>
         {
             warnDismissed = true;
-            pnlWarn.Visible = false;
-            root.RowStyles[1].Height = 0;
+            SetWarnShown(false);
         };
 
         pnlWarn.Controls.Add(lblWarn, 0, 0);
@@ -542,9 +542,14 @@ public partial class MainForm : Form
         btnGitHub = new SplitButton { Dock = DockStyle.Fill, LeftText = AppUpdate.Format(AppUpdate.Current), Margin = Padding.Empty };
         btnGitHub.LeftClick += (s, e) => ShowVersionMenu();
         btnGitHub.RightClick += (s, e) => ShowAbout();
-        footerGrid.ColumnStyles[3] = new ColumnStyle(SizeType.Absolute, btnGitHub.NaturalWidth() + Ui.S(40));
+        footerGrid.ColumnStyles[3] = new ColumnStyle(SizeType.Absolute, btnGitHub.NaturalWidth());
+
+        btnCompact = Btn("Компактный режим", Line, 170, 34);
+        btnCompact.Anchor = AnchorStyles.None;
+        btnCompact.Click += (s, e) => SetCompact(true);
 
         footerGrid.Controls.Add(swAdvanced, 0, 0);
+        footerGrid.Controls.Add(btnCompact, 1, 0);
         footerGrid.Controls.Add(lblNewVersion, 2, 0);
         footerGrid.Controls.Add(btnGitHub, 3, 0);
         return footerGrid;

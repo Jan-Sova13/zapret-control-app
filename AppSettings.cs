@@ -22,12 +22,13 @@ public class AppSettings
     public List<string> TestServices { get; set; } = new List<string>(DefaultServices);
     public List<string> CustomDomains { get; set; } = new List<string>();
 
-    // v2: интерфейс
+    // интерфейс
     public int SettingsVersion { get; set; }
     public bool AdvancedMode { get; set; }
+    public bool CompactMode { get; set; }
     public string Notifications { get; set; } = "important";   // all | important | off | offhide
 
-    // v2: сторожевой режим
+    // сторожевой режим
     public bool WatchEnabled { get; set; } = true;
     public int WatchIntervalMin { get; set; } = 5;              // 0 — выкл, 2 | 5 | 10
     public bool RestartOnWake { get; set; } = true;
@@ -35,14 +36,14 @@ public class AppSettings
     public List<string> WatchServices { get; set; } = new List<string>(DefaultServices);
     public string OnProblems { get; set; } = "report";            // report | once | ten
 
-    // v2: автоподбор
+    // автоподбор
     public string AutoMode { get; set; } = "quick";             // quick | deep
     public int DeepCandidates { get; set; } = 5;
     public int SpeedThresholdKB { get; set; } = 300;
     public string LastAutoAt { get; set; } = "";
     public string LastAutoResult { get; set; } = "";
 
-    // v2: обновление программы
+    // обновление программы
     public bool AutoCheckUpdates { get; set; } = true;
     public string SkippedVersion { get; set; } = "";
     public string NotifiedVersion { get; set; } = "";

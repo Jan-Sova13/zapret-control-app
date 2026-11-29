@@ -19,7 +19,7 @@ public partial class MainForm
     {
         var b = Btn("?", Line, 34, 34);
         tip.SetToolTip(b, text);
-        b.Click += (s, e) => MessageBox.Show(text, title, MessageBoxButtons.OK, MessageBoxIcon.Information);
+        b.Click += (s, e) => ShowInfo(title, text);
         return b;
     }
     Check chkAutoStart, chkTray, chkStartBypass, chkTimestamps, chkAutoUpdate;

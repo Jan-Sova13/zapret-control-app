@@ -55,16 +55,17 @@ public partial class MainForm
     /// <summary>У отключённой кнопки подсказка стандартным ToolTip не показывается, поэтому следим за мышью на родителе.</summary>
     void TrayHideTip(Point p)
     {
-        bool over = !btnTrayHide.Enabled && btnTrayHide.Bounds.Contains(p);
+        var host = btnTrayHide.Parent;
+        bool over = host != null && !btnTrayHide.Enabled && btnTrayHide.Bounds.Contains(p);
         if (over && !trayTipShown)
         {
             trayTipShown = true;
-            tip.Show("Включите значок в трее в настройках", headerInfo, btnTrayHide.Left, btnTrayHide.Bottom + Ui.S(4), 4000);
+            tip.Show("Включите значок в трее в настройках", host, btnTrayHide.Left, btnTrayHide.Bottom + Ui.S(4), 4000);
         }
         else if (!over && trayTipShown)
         {
             trayTipShown = false;
-            tip.Hide(headerInfo);
+            tip.Hide(host);
         }
     }
 
@@ -101,6 +102,7 @@ public partial class MainForm
 
     void ShowTab(int page)
     {
+        SetCompact(false);
         ShowMain();
         ShowPage(page);
     }

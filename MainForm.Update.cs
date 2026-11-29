@@ -38,16 +38,18 @@ public partial class MainForm
     void ShowNewVersion()
     {
         if (shuttingDown || IsDisposed) return;
-        footerGrid.ColumnStyles[2].Width = Ui.S(300);
+        newVersionShown = true;
         lblNewVersion.Visible = true;
         btnGitHub.LeftHighlight = true;
+        ApplyLayoutState();
     }
 
     void HideNewVersion()
     {
-        footerGrid.ColumnStyles[2].Width = 0;
+        newVersionShown = false;
         lblNewVersion.Visible = false;
         btnGitHub.LeftHighlight = false;
+        ApplyLayoutState();
     }
 
     async Task ManualUpdateCheckAsync()
@@ -111,6 +113,46 @@ public partial class MainForm
     FlowLayoutPanel ButtonRow()
         => new FlowLayoutPanel { Dock = DockStyle.Fill, BackColor = Bg, Padding = Ui.Pad(0, 10, 0, 0), WrapContents = false, Margin = Padding.Empty };
 
+    /// <summary>Нижний ряд окна: «Закрыть» всегда у правого края, остальные кнопки слева.</summary>
+    Control CloseRow(Form f, params RoundButton[] left)
+    {
+        var row = Grid(2, 1);
+        row.Padding = Ui.Pad(0, 10, 0, 0);
+        Cols(row, Fill(), Abs(120));
+
+        var flow = new FlowLayoutPanel { Dock = DockStyle.Fill, BackColor = Bg, WrapContents = false, Margin = Padding.Empty };
+        foreach (var b in left)
+        {
+            b.Margin = Ui.Pad(0, 0, 10, 0);
+            flow.Controls.Add(b);
+        }
+
+        var bClose = Btn("Закрыть", Accent, 120, 34);
+        bClose.Anchor = AnchorStyles.Right;
+        bClose.Click += (s, e) => f.Close();
+        row.Controls.Add(flow, 0, 0);
+        row.Controls.Add(bClose, 1, 0);
+        return row;
+    }
+
+    /// <summary>Справка по значку «?»: текст на подложке, высота окна подбирается под текст.</summary>
+    void ShowInfo(string title, string text, int width = 640)
+    {
+        using var f = Dlg(title, width, 100);
+        int textW = Ui.S(width) - Ui.S(Ui.Margin) * 2 - Ui.S(24);
+        int textH = TextRenderer.MeasureText(text, Fonts.Body, new Size(textW, int.MaxValue),
+            TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix | TextFormatFlags.Left | TextFormatFlags.Top).Height;
+        f.ClientSize = new Size(Ui.S(width), textH + Ui.S(16) + Ui.S(Ui.Margin) * 2 + Ui.S(54));
+
+        var root = Grid(1, 2);
+        root.Padding = Ui.Pad(Ui.Margin);
+        Rows(root, Fill(), Abs(54));
+        root.Controls.Add(new Note { Dock = DockStyle.Fill, BackColor = Surface, ForeColor = TextC, Font = Fonts.Body, Margin = Padding.Empty, Text = text }, 0, 0);
+        root.Controls.Add(CloseRow(f), 0, 1);
+        f.Controls.Add(root);
+        f.ShowDialog(this);
+    }
+
     bool whatsNewOpen;
 
     void ShowWhatsNew()
@@ -128,12 +170,7 @@ public partial class MainForm
             host.Content.BackColor = Bg;
             host.Content.Controls.Add(Caption("Загрузка…", Fonts.Body, Muted, 30));
             root.Controls.Add(host, 0, 0);
-
-            var row = ButtonRow();
-            var bClose = Btn("Закрыть", Accent, 120, 34);
-            bClose.Click += (s, e) => f.Close();
-            row.Controls.Add(bClose);
-            root.Controls.Add(row, 0, 1);
+            root.Controls.Add(CloseRow(f), 0, 1);
 
             f.Controls.Add(root);
             f.Shown += async (s, e) =>
@@ -189,21 +226,11 @@ public partial class MainForm
         box.LinkClicked += OpenUrl;
         root.Controls.Add(box, 0, 1);
 
-        var row = Grid(4, 1);
-        row.Padding = Ui.Pad(0, 10, 0, 0);
-        Cols(row, Abs(270), Abs(250), Fill(), Abs(120));
         var bRepo = Btn("GitHub: Zapret Control App", Line, 260, 34);
         var bZapret = Btn("GitHub: Zapret (Flowseal)", Line, 240, 34);
-        var bClose = Btn("Закрыть", Accent, 120, 34);
-        bRepo.Anchor = bZapret.Anchor = bClose.Anchor = AnchorStyles.Left | AnchorStyles.Right;
-        bRepo.Margin = bZapret.Margin = Ui.Pad(0, 0, 10, 0);
         bRepo.Click += (s, e) => OpenUrl(AppUpdate.RepoUrl);
         bZapret.Click += (s, e) => OpenUrl("https://github.com/Flowseal/zapret-discord-youtube");
-        bClose.Click += (s, e) => f.Close();
-        row.Controls.Add(bRepo, 0, 0);
-        row.Controls.Add(bZapret, 1, 0);
-        row.Controls.Add(bClose, 3, 0);
-        root.Controls.Add(row, 0, 2);
+        root.Controls.Add(CloseRow(f, bRepo, bZapret), 0, 2);
 
         f.Controls.Add(root);
         f.Shown += (s, e) => box.SetContent(new (string Text, string Url)[]
@@ -239,12 +266,7 @@ public partial class MainForm
         var box = new LinkText { Dock = DockStyle.Fill, BackColor = Surface, ForeColor = TextC, Margin = Padding.Empty };
         box.LinkClicked += OpenUrl;
         root.Controls.Add(box, 0, 0);
-
-        var row = ButtonRow();
-        var bClose = Btn("Закрыть", Accent, 120, 34);
-        bClose.Click += (s, e) => f.Close();
-        row.Controls.Add(bClose);
-        root.Controls.Add(row, 0, 1);
+        root.Controls.Add(CloseRow(f), 0, 1);
 
         f.Controls.Add(root);
         f.Shown += (s, e) => box.SetContent(new (string Text, string Url)[] { (text, null), (url, url) }, AccentLight);
