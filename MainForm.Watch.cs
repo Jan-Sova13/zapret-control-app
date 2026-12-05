@@ -205,7 +205,7 @@ public partial class MainForm
     void OnRunnerStopped()
     {
         if (shuttingDown || restarting || autoRunning || updating) return;
-        AddLog("winws.exe завершился сам (не по команде). Смотрите журнал выше.");
+        AddLog("winws завершился сам (не по команде). Смотрите журнал выше.");
 
         var now = DateTime.Now;
         crashTimes.RemoveAll(t => now - t > TimeSpan.FromMinutes(10));
@@ -213,17 +213,17 @@ public partial class MainForm
         if (auto && crashTimes.Count < 3)
         {
             crashTimes.Add(now);
-            SetState(BypassState.Crashed, "winws.exe завершился, перезапускаю");
+            SetState(BypassState.Crashed, "winws завершился, перезапускаю");
             _ = CrashRestartAsync();
             return;
         }
-        if (auto) AddLog("winws.exe упал больше 3 раз за 10 минут — автоперезапуск остановлен.");
+        if (auto) AddLog("winws упал больше 3 раз за 10 минут — автоперезапуск остановлен.");
         FinishCrash(auto);
     }
 
     async Task CrashRestartAsync()
     {
-        bool ok = await RestartAsync("winws.exe завершился сам", true);
+        bool ok = await RestartAsync("winws завершился сам", true);
         if (ok) Notify("crash-restarted", true, "Zapret упал и перезапущен", "Zapret снова работает.", ToolTipIcon.Warning, () => ShowTab(PgLog));
         else FinishCrash(true);
     }
@@ -232,7 +232,7 @@ public partial class MainForm
     {
         _ = Task.Run(Runner.CleanupDriver);
         RestoreTimestamps();
-        SetState(BypassState.Crashed, auto ? "winws.exe упал и больше не перезапускается" : "winws.exe завершился сам");
+        SetState(BypassState.Crashed, auto ? "winws упал и больше не перезапускается" : "winws завершился сам");
         Notify("crash-final", true, "Zapret упал и больше не перезапускается",
             auto ? "Слишком частые сбои, автоперезапуск остановлен. Подробности — в журнале." : "Zapret остановлен. Подробности — в журнале.",
             ToolTipIcon.Error, () => ShowTab(PgLog));
@@ -447,7 +447,7 @@ public partial class MainForm
         chkWake.Checked = cfg.RestartOnWake;
         chkWake.CheckedChanged += (s, e) => { if (!loading) { cfg.RestartOnWake = chkWake.Checked; cfg.Save(); } };
 
-        chkCrash = Chk("Перезапускать Zapret после падения winws.exe (не больше 3 раз за 10 минут)");
+        chkCrash = Chk("Перезапускать Zapret после падения winws (не больше 3 раз за 10 минут)");
         chkCrash.Checked = cfg.RestartOnCrash;
         chkCrash.CheckedChanged += (s, e) => { if (!loading) { cfg.RestartOnCrash = chkCrash.Checked; cfg.Save(); } };
 

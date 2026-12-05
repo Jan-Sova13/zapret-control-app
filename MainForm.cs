@@ -73,6 +73,7 @@ public partial class MainForm : Form
         Application.AddMessageFilter(new WheelFilter());
 
         runner.Log += s => { RememberOutput(s); AddLog(s); };
+        runner.YoutubeWs = cfg.YoutubeWs;
         runner.Stopped += () => SafeInvoke(OnRunnerStopped);
         SystemEvents.SessionEnding += (s, e) => Shutdown();
 
@@ -278,7 +279,7 @@ public partial class MainForm : Form
 
         string what = (svc ? "служба Windows «zapret» (из service.bat)" : "") +
                       (svc && foreign.Count > 0 ? " и " : "") +
-                      (foreign.Count > 0 ? "другой процесс winws.exe (" + foreign.Count + " шт.)" : "");
+                      (foreign.Count > 0 ? "другой процесс winws (" + foreign.Count + " шт.)" : "");
         if (silent)
         {
             AddLog("Конфликт: уже запущена " + what + ". Автозапуск Zapret пропущен.");
@@ -317,7 +318,7 @@ public partial class MainForm : Form
 
             var msgs = new List<string>();
             if (data.Foreign > 0)
-                msgs.Add("Запущен другой winws.exe (" + data.Foreign + "): он перехватывает тот же трафик, Zapret может работать неправильно.");
+                msgs.Add("Запущен другой winws (" + data.Foreign + "): он перехватывает тот же трафик, Zapret может работать неправильно.");
             if (data.Route != null)
             {
                 string desc = data.Route.Name + " | " + data.Route.Description + " | тип " + data.Route.Type +
@@ -662,10 +663,12 @@ public partial class MainForm : Form
             cbStrategy.SelectedIndex = idx;
             if (txtPath != null) txtPath.Text = cfg.ZapretPath;
             string v = Strategy.ReadVersion(cfg.ZapretPath);
+            bool v2 = strategies.Any(s => s.IsV2);
             if (lblVersion != null)
                 lblVersion.Text = Strategy.IsValidZapretDir(cfg.ZapretPath)
-                    ? "Установлена версия: " + (v ?? "неизвестно") + "  ·  стратегий: " + strategies.Count
+                    ? "Установлена версия: " + (v ?? "неизвестно") + (v2 ? "  ·  ядро zapret2" : "") + "  ·  стратегий: " + strategies.Count
                     : "Zapret в этой папке не найден";
+            if (cbYoutubeWs != null) cbYoutubeWs.Enabled = v2;
         }
         finally { loading = was; }
         listsLoaded = false;

@@ -72,18 +72,21 @@ public static class SystemTools
         }
     }
 
+    static readonly string[] WinwsNames = { "winws", "winws2" };
+
+    static List<Process> WinwsProcesses() => WinwsNames.SelectMany(n => Process.GetProcessesByName(n)).ToList();
+
     public static bool AnyWinwsRunning()
     {
-        var ps = Process.GetProcessesByName("winws");
-        bool any = ps.Length > 0;
+        var ps = WinwsProcesses();
         foreach (var p in ps) p.Dispose();
-        return any;
+        return ps.Count > 0;
     }
 
     public static List<Process> ForeignWinws(int ownPid)
     {
         var res = new List<Process>();
-        foreach (var p in Process.GetProcessesByName("winws"))
+        foreach (var p in WinwsProcesses())
         {
             if (p.Id != ownPid) res.Add(p); else p.Dispose();
         }

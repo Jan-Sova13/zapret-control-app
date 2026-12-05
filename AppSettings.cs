@@ -11,6 +11,7 @@ public class AppSettings
     public string ZapretPath { get; set; } = "";
     public string Strategy { get; set; } = "";
     public string GameFilter { get; set; } = "off";   // off | all | tcp | udp
+    public string YoutubeWs { get; set; } = ZapretControlApp.Strategy.DefaultYoutubeWs;   // disabled | ws-fake | ws-disorder | ws-disorder2
     public string Theme { get; set; } = "dark";       // dark | light | green
     public bool AutoStartApp { get; set; }
     public bool StartInTray { get; set; }
@@ -92,6 +93,7 @@ public class AppSettings
         WatchServices.RemoveAll(n => !TestTargets.ServiceNames.Contains(n));
         if (CustomDomains == null) CustomDomains = new List<string>();
         if (Theme != "light" && Theme != "green") Theme = "dark";
+        if (!ZapretControlApp.Strategy.YoutubeWsModes.Any(m => m.Value == YoutubeWs)) YoutubeWs = ZapretControlApp.Strategy.DefaultYoutubeWs;
         if (Notifications != "off" && Notifications != "all" && Notifications != "offhide") Notifications = "important";
         if (WatchIntervalMin != 0 && WatchIntervalMin != 2 && WatchIntervalMin != 10) WatchIntervalMin = 5;
         if (OnProblems != "once" && OnProblems != "ten") OnProblems = "report";

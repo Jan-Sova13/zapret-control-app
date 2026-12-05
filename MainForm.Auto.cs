@@ -430,7 +430,7 @@ public partial class MainForm
                 }
                 else
                 {
-                    await Task.Delay(800, ct);
+                    if (!runner.Ready) await Task.Delay(800, ct);
                     var checks = await Tester.Check(targets, ct);
                     res = MakeResult(st.Name, st, n, checks);
                     runner.Stop(false);
@@ -506,7 +506,7 @@ public partial class MainForm
                 prog.Value = Math.Min(prog.Maximum, prog.Value + DeepRepeats);
                 continue;
             }
-            await Task.Delay(800, ct);
+            if (!runner.Ready) await Task.Delay(800, ct);
             var dr = await DeepTester.EvaluateAsync(st, cands[i].Order, svcs, cfg.SpeedThresholdKB, DeepRepeats, r =>
             {
                 lblAuto.Text = "Этап 2 из 2: " + st.Name + " (" + ci + "/" + cands.Count + "), повтор " + r + " из " + DeepRepeats;

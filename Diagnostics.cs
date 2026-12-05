@@ -136,10 +136,13 @@ public static class DiagRunner
     {
         if (string.IsNullOrWhiteSpace(d.ZapretPath))
             return R(Sev.Fail, "Папка Zapret не выбрана.", "Укажите папку на вкладке «Настройки» или скачайте Zapret кнопкой «Установить Zapret».");
-        if (!File.Exists(Path.Combine(d.ZapretPath, "bin", "winws.exe")))
-            return R(Sev.Fail, "В папке нет bin\\winws.exe.", "Проверьте путь или нажмите «Установить Zapret». Возможно, антивирус удалил файлы.");
+        bool v2 = File.Exists(Path.Combine(d.ZapretPath, "bin", Strategy.ExeV2));
+        if (!v2 && !File.Exists(Path.Combine(d.ZapretPath, "bin", Strategy.ExeV1)))
+            return R(Sev.Fail, "В папке нет bin\\winws.exe или bin\\winws2.exe.", "Проверьте путь или нажмите «Установить Zapret». Возможно, антивирус удалил файлы.");
         if (!Directory.Exists(Path.Combine(d.ZapretPath, "lists")))
             return R(Sev.Fail, "В папке нет подпапки lists.", "Нажмите «Установить Zapret», чтобы восстановить файлы.");
+        if (v2 && !Directory.Exists(Path.Combine(d.ZapretPath, "lua")))
+            return R(Sev.Fail, "В папке нет подпапки lua (нужна Zapret 2.0.0 и новее).", "Нажмите «Установить Zapret», чтобы восстановить файлы.");
 
         string[] bats = Directory.GetFiles(d.ZapretPath, "*.bat");
         int count = bats.Count(b => !Path.GetFileName(b).StartsWith("service", StringComparison.OrdinalIgnoreCase));
@@ -161,8 +164,9 @@ public static class DiagRunner
         var missing = new List<string>();
         if (!File.Exists(Path.Combine(bin, "WinDivert64.sys"))) missing.Add("WinDivert64.sys");
         if (!File.Exists(Path.Combine(bin, "WinDivert.dll"))) missing.Add("WinDivert.dll");
+        if (File.Exists(Path.Combine(bin, Strategy.ExeV2)) && !File.Exists(Path.Combine(bin, "cygwin1.dll"))) missing.Add("cygwin1.dll");
         if (missing.Count > 0)
-            return R(Sev.Fail, "Рядом с winws.exe нет файлов: " + string.Join(", ", missing) + ".",
+            return R(Sev.Fail, "Рядом с winws нет файлов: " + string.Join(", ", missing) + ".",
                 "Вероятно, их удалил антивирус. Добавьте папку Zapret в исключения и нажмите «Обновить Zapret».");
 
         int code = FindWinDivertCode(d.WinwsTail);
@@ -197,7 +201,7 @@ public static class DiagRunner
     {
         var found = new List<string>();
         int foreign = SystemTools.ForeignWinwsCount(d.OwnPid);
-        if (foreign > 0) found.Add("запущен другой winws.exe (" + foreign + " шт.)");
+        if (foreign > 0) found.Add("запущен другой winws (" + foreign + " шт.)");
         if (SystemTools.ZapretServiceRunning()) found.Add("работает служба Windows «zapret» (из service.bat)");
         foreach (var name in new[] { "goodbyedpi", "ciadpi", "byedpi", "powertunnel", "spoofdpi" })
         {

@@ -7,12 +7,12 @@ public static class Updater
 {
     const string Api = "https://api.github.com/repos/Flowseal/zapret-discord-youtube/releases/latest";
 
-    /// <summary>Скачивает последний релиз и полностью заменяет bin / lists / utils / .bat в папке Zapret.
+    /// <summary>Скачивает последний релиз и полностью заменяет bin / lists / lua / utils / .bat в папке Zapret.
     /// Свои списки (*-user.txt) сохраняются. Версии не сравниваются — обновляется всегда.</summary>
     public static async Task<string> UpdateAsync(string zapretDir, Action<string> log, CancellationToken ct)
     {
         if (!IsSafeTarget(zapretDir))
-            throw new InvalidOperationException("Папка не пустая и не похожа на Zapret (нет bin\\winws.exe). Чтобы не удалить лишнего, обновление отменено.");
+            throw new InvalidOperationException("Папка не пустая и не похожа на Zapret (нет bin\\winws.exe или bin\\winws2.exe). Чтобы не удалить лишнего, обновление отменено.");
 
         string tmp = Path.Combine(Path.GetTempPath(), "zapretctl_" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(tmp);
@@ -113,7 +113,7 @@ public static class Updater
         }
 
         // 3. Удаляем старое (только известные части Zapret)
-        foreach (var d in new[] { "bin", "lists", "utils", ".service" })
+        foreach (var d in new[] { "bin", "lists", "lua", "utils", ".service" })
         {
             string p = Path.Combine(target, d);
             if (Directory.Exists(p)) Directory.Delete(p, true);

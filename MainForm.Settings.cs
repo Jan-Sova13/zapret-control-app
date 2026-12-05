@@ -15,6 +15,14 @@ public partial class MainForm
         "• Выключены + убрать значок из трея — уведомлений и значка нет, кнопка «Свернуть в трей» недоступна.\n\n" +
         "Уведомления не показываются, пока окно программы активно, и одно и то же событие — не чаще раза в 10 минут. Режим «Не беспокоить» в Windows учитывается.";
 
+    const string YoutubeWsHelp =
+        "Дополнительный профиль для видеопотока YouTube (googlevideo.com) в Zapret 2.0.0 и новее. Действует на все стратегии, у старых версий Zapret его нет.\n\n" +
+        "• ws-disorder — вариант по умолчанию, подходит большинству.\n" +
+        "• ws-disorder2 — другое разбиение пакетов, если видео не грузится.\n" +
+        "• ws-fake — с поддельными пакетами.\n" +
+        "• Выключен — профиль не подключается.\n\n" +
+        "При смене режима включённый Zapret перезапускается.";
+
     RoundButton HelpBtn(string title, string text)
     {
         var b = Btn("?", Line, 34, 34);
@@ -23,7 +31,7 @@ public partial class MainForm
         return b;
     }
     Check chkAutoStart, chkTray, chkStartBypass, chkTimestamps, chkAutoUpdate;
-    Dropdown cbNotify;
+    Dropdown cbNotify, cbYoutubeWs;
     Label lblVersion;
     readonly List<Control> advSettings = new List<Control>();
 
@@ -105,6 +113,20 @@ public partial class MainForm
         }
         advSettings.Add(chkTimestamps);
         advSettings.Add(chkAutoUpdate);
+
+        cbYoutubeWs = Drop(320);
+        foreach (var m in Strategy.YoutubeWsModes) cbYoutubeWs.Items.Add(new Opt { Text = m.Text, Value = m.Value });
+        cbYoutubeWs.SelectedIndex = Math.Max(0, cbYoutubeWs.Items.Cast<Opt>().ToList().FindIndex(o => o.Value == cfg.YoutubeWs));
+        cbYoutubeWs.SelectedIndexChanged += (s, e) =>
+        {
+            if (loading || !(cbYoutubeWs.SelectedItem is Opt o)) return;
+            cfg.YoutubeWs = o.Value;
+            runner.YoutubeWs = o.Value;
+            cfg.Save();
+            RestartIfRunning();
+        };
+        c.Controls.Add(Caption("Режим YouTube WS (только для Zapret 2.0.0 и новее):", Fonts.Body, Muted, 28));
+        c.Controls.Add(OptionRow(null, cbYoutubeWs, YoutubeWsHelp, "Режим YouTube WS"));
 
         cbNotify = Drop(320);
         cbNotify.Items.Add(new Opt { Text = "Все", Value = "all" });
@@ -194,7 +216,7 @@ public partial class MainForm
         ReloadAll();
         UpdateUi();
         if (path.Length > 0 && !Strategy.IsValidZapretDir(path))
-            AddLog("Папка выглядит не как Zapret (нет bin\\winws.exe или lists): " + path);
+            AddLog("Папка выглядит не как Zapret (нет bin\\winws.exe или bin\\winws2.exe или lists): " + path);
     }
 
     void OnAutoStartChanged()
