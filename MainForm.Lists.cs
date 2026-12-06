@@ -330,6 +330,7 @@ public partial class MainForm
                 return false;
             }
         }
+        UpdateIpsetUi();
         return true;
     }
 }

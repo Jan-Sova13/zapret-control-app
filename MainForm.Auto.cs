@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using System.Text.RegularExpressions;
 
 namespace ZapretControlApp;
@@ -322,12 +322,21 @@ public partial class MainForm
         return list;
     }
 
-    TestResult MakeResult(string name, Strategy st, int order, List<(Target Target, bool Ok)> checks)
+    TestResult MakeResult(string name, Strategy st, int order, List<CheckItem> checks)
     {
         var res = new TestResult { Name = name, Strategy = st, Order = order, Total = checks.Count, Ok = checks.Count(x => x.Ok) };
         foreach (var item in checks)
         {
-            if (item.Ok) continue;
+            if (item.Ok)
+            {
+                if (item.OnlyTls != null)
+                {
+                    string label = item.Target.Group ?? item.Target.Domain;
+                    var only = item.OnlyTls == "1.2" ? res.OnlyTls12 : res.OnlyTls13;
+                    if (!only.Contains(label)) only.Add(label);
+                }
+                continue;
+            }
             if (item.Target.Group == null) res.FailedCustom.Add(item.Target.Domain);
             else if (!res.FailedGroups.Contains(item.Target.Group)) res.FailedGroups.Add(item.Target.Group);
         }
@@ -408,7 +417,7 @@ public partial class MainForm
             cfg.Save();
 
             lblAuto.Text = stage + "проверка без Zapret…";
-            var baseline = await Tester.Check(targets, ct);
+            var baseline = await Tester.Check(targets, ct, true);
             var baseRes = MakeResult("(без Zapret)", null, -1, baseline);
             results.Add(baseRes);
             prog.Value = 1;
@@ -431,7 +440,7 @@ public partial class MainForm
                 else
                 {
                     if (!runner.Ready) await Task.Delay(800, ct);
-                    var checks = await Tester.Check(targets, ct);
+                    var checks = await Tester.Check(targets, ct, true);
                     res = MakeResult(st.Name, st, n, checks);
                     runner.Stop(false);
                 }
@@ -538,7 +547,14 @@ public partial class MainForm
         var bad = new List<string>();
         bad.AddRange(r.FailedGroups);
         bad.AddRange(r.FailedCustom);
-        string tail = !string.IsNullOrEmpty(r.Note) ? "   — " + r.Note : (bad.Count > 0 ? "   ✗ " + string.Join(", ", bad) : "");
+        var tail = new StringBuilder();
+        if (!string.IsNullOrEmpty(r.Note)) tail.Append("   — ").Append(r.Note);
+        else
+        {
+            if (bad.Count > 0) tail.Append("   ✗ ").Append(string.Join(", ", bad));
+            if (r.OnlyTls12.Count > 0) tail.Append("   ⚠ только TLS 1.2: ").Append(string.Join(", ", r.OnlyTls12));
+            if (r.OnlyTls13.Count > 0) tail.Append("   ⚠ только TLS 1.3: ").Append(string.Join(", ", r.OnlyTls13));
+        }
         return mark + " " + r.Ok + "/" + r.Total + "  " + r.Name + tail;
     }
 
@@ -546,7 +562,7 @@ public partial class MainForm
     {
         var list = sorted
             ? results.OrderByDescending(x => x is DeepResult).ThenByDescending(x => (x as DeepResult)?.Rank ?? 0)
-                     .ThenByDescending(x => x.Ok).ThenBy(x => x.Order).ToList()
+                     .ThenByDescending(x => x.Ok).ThenBy(x => x.OnlyTls12.Count + x.OnlyTls13.Count).ThenBy(x => x.Order).ToList()
             : results.OrderBy(x => x.Order).ToList();
         resultView = list;
         lbResults.SetItems(list.Select(RowText));

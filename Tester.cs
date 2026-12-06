@@ -1,6 +1,11 @@
 using System.Net;
+using System.Net.Security;
+using System.Security.Authentication;
 
 namespace ZapretControlApp;
+
+/// <summary>Результат проверки адреса. OnlyTls — «1.2» или «1.3», если адрес открылся только по одной версии TLS.</summary>
+public readonly record struct CheckItem(Target Target, bool Ok, string OnlyTls = null);
 
 public class TestResult
 {
@@ -12,6 +17,8 @@ public class TestResult
     public int Order;
     public List<string> FailedGroups = new List<string>();   // короткие имена сервисов (YT, Disc…)
     public List<string> FailedCustom = new List<string>();   // свои домены, которые не открылись
+    public List<string> OnlyTls12 = new List<string>();      // сервисы и домены, открывшиеся только по TLS 1.2
+    public List<string> OnlyTls13 = new List<string>();      // и только по TLS 1.3
 }
 
 /// <summary>Один адрес для проверки. Group — короткое имя сервиса или null для своего домена.</summary>
@@ -41,9 +48,10 @@ public static class TestTargets
 
 public static class Tester
 {
-    /// <summary>Пробует открыть https://домен/ и прочитать до 32 КБ ответа. Любой HTTP-ответ считается успехом:
-    /// важно, что соединение не оборвано и данные идут (именно так DPI обычно «душит» сайты).</summary>
-    public static async Task<List<(Target Target, bool Ok)>> Check(IEnumerable<Target> targets, CancellationToken ct)
+    /// <summary>SChannel поддерживает TLS 1.3 только в Windows 11 и новее; раньше раздельная проверка версий бессмысленна.</summary>
+    static readonly bool Tls13Supported = Environment.OSVersion.Version.Build >= 22000;
+
+    static HttpClient NewClient(SslProtocols protocols)
     {
         var handler = new SocketsHttpHandler
         {
@@ -52,14 +60,38 @@ public static class Tester
             AutomaticDecompression = DecompressionMethods.All,
             PooledConnectionLifetime = TimeSpan.FromSeconds(1),
         };
-        using var http = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(7) };
+        if (protocols != SslProtocols.None) handler.SslOptions = new SslClientAuthenticationOptions { EnabledSslProtocols = protocols };
+        var http = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(7) };
         http.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) ZapretControlApp/1.1");
+        return http;
+    }
 
+    /// <summary>Пробует открыть https://домен/ и прочитать до 32 КБ ответа. Любой HTTP-ответ считается успехом:
+    /// важно, что соединение не оборвано и данные идут (именно так DPI обычно «душит» сайты).
+    /// При splitTls адрес проверяется отдельно по TLS 1.2 и 1.3: достаточно любой из версий, а если открылась только одна — это отмечается в OnlyTls.</summary>
+    public static async Task<List<CheckItem>> Check(IEnumerable<Target> targets, CancellationToken ct, bool splitTls = false)
+    {
         var list = targets.ToList();
-        var oks = await Task.WhenAll(list.Select(t => CheckOne(http, t.Domain, ct)));
+        var res = new List<CheckItem>(list.Count);
 
-        var res = new List<(Target Target, bool Ok)>();
-        for (int i = 0; i < list.Count; i++) res.Add((list[i], oks[i]));
+        if (!splitTls || !Tls13Supported)
+        {
+            using var http = NewClient(SslProtocols.None);
+            var oks = await Task.WhenAll(list.Select(t => CheckOne(http, t.Domain, ct)));
+            for (int i = 0; i < list.Count; i++) res.Add(new CheckItem(list[i], oks[i]));
+            return res;
+        }
+
+        using var h12 = NewClient(SslProtocols.Tls12);
+        using var h13 = NewClient(SslProtocols.Tls13);
+        var t12 = Task.WhenAll(list.Select(t => CheckOne(h12, t.Domain, ct)));
+        var t13 = Task.WhenAll(list.Select(t => CheckOne(h13, t.Domain, ct)));
+        await Task.WhenAll(t12, t13);
+        for (int i = 0; i < list.Count; i++)
+        {
+            bool a = t12.Result[i], b = t13.Result[i];
+            res.Add(new CheckItem(list[i], a || b, a && b ? null : (a ? "1.2" : (b ? "1.3" : null))));
+        }
         return res;
     }
 

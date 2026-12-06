@@ -2,6 +2,44 @@ namespace ZapretControlApp;
 
 public partial class MainForm
 {
+    const string GamePortsHelp =
+        "Порты, которые обрабатывает игровой фильтр. По умолчанию 1024-65535.\n\n" +
+        "Формат: номера и диапазоны через запятую, например\n" +
+        "1024-1934,1936-65535 — чтобы исключить порт 1935 (RTMP).\n" +
+        "Допустимы номера от 1 до 65535. Пустое поле вернёт значение по умолчанию.\n\n" +
+        "Настройка действует, когда игровой фильтр включён. При изменении\n" +
+        "включённый Zapret перезапускается.";
+
+    ScrollText txtGameTcp, txtGameUdp;
+    bool portsBusy;
+
+    void ApplyGamePorts(bool tcp)
+    {
+        if (portsBusy) return;
+        portsBusy = true;
+        try
+        {
+            var box = tcp ? txtGameTcp : txtGameUdp;
+            string cur = tcp ? cfg.GameTcpPorts : cfg.GameUdpPorts;
+            string ports = string.IsNullOrWhiteSpace(box.Text) ? Strategy.DefaultGamePorts : Strategy.NormalizePorts(box.Text);
+            if (ports == null)
+            {
+                MessageBox.Show("Неверный формат портов. Пример: 1024-1934,1936-65535 (номера от 1 до 65535, в диапазоне первый номер не больше второго).",
+                    AppSettings.AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                box.Text = cur;
+                return;
+            }
+            box.Text = ports;
+            if (ports == cur) return;
+            if (tcp) { cfg.GameTcpPorts = ports; runner.GameTcpPorts = ports; }
+            else { cfg.GameUdpPorts = ports; runner.GameUdpPorts = ports; }
+            cfg.Save();
+            AddLog("Порты игрового фильтра " + (tcp ? "TCP" : "UDP") + ": " + ports + ".");
+            if (GameMode() != "off") RestartIfRunning();
+        }
+        finally { portsBusy = false; }
+    }
+
     ScrollText txtPath;
     RoundButton btnBrowse, btnSavePath, btnUpdateSettings;
     TableLayoutPanel pathRow;
@@ -127,6 +165,21 @@ public partial class MainForm
         };
         c.Controls.Add(Caption("Режим YouTube WS (только для Zapret 2.0.0 и новее):", Fonts.Body, Muted, 28));
         c.Controls.Add(OptionRow(null, cbYoutubeWs, YoutubeWsHelp, "Режим YouTube WS"));
+
+        txtGameTcp = Input(false);
+        txtGameTcp.Width = Ui.S(260);
+        txtGameTcp.Text = cfg.GameTcpPorts;
+        txtGameUdp = Input(false);
+        txtGameUdp.Width = Ui.S(260);
+        txtGameUdp.Text = cfg.GameUdpPorts;
+        foreach (var (box, tcp) in new[] { (txtGameTcp, true), (txtGameUdp, false) })
+        {
+            box.Box.Leave += (s, e) => ApplyGamePorts(tcp);
+            box.Box.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { ApplyGamePorts(tcp); e.SuppressKeyPress = true; } };
+        }
+        c.Controls.Add(Caption("Порты игрового фильтра (по умолчанию " + Strategy.DefaultGamePorts + "):", Fonts.Body, Muted, 28));
+        c.Controls.Add(OptionRow("TCP", txtGameTcp, GamePortsHelp, "Порты игрового фильтра"));
+        c.Controls.Add(OptionRow("UDP", txtGameUdp));
 
         cbNotify = Drop(320);
         cbNotify.Items.Add(new Opt { Text = "Все", Value = "all" });

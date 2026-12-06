@@ -95,22 +95,42 @@ public class Strategy
     };
 
     public const string DefaultYoutubeWs = "ws-disorder";
+    public const string DefaultGamePorts = "1024-65535";
+
+    /// <summary>Порты и диапазоны через запятую (80,443,1024-65535), как принимает service.bat. null — формат неверный.</summary>
+    public static string NormalizePorts(string text)
+    {
+        string s = (text ?? "").Replace(" ", "");
+        if (s.Length == 0) return null;
+        foreach (var item in s.Split(','))
+        {
+            var m = PortRx.Match(item);
+            if (!m.Success) return null;
+            int a = int.Parse(m.Groups[1].Value);
+            int b = m.Groups[2].Success ? int.Parse(m.Groups[2].Value) : a;
+            if (a > 65535 || b > 65535 || a > b) return null;
+        }
+        return s;
+    }
+
+    static readonly Regex PortRx = new Regex(@"^([1-9][0-9]{0,4})(?:-([1-9][0-9]{0,4}))?$", RegexOptions.Compiled);
 
     /// <summary>Подставляет переменные, как это делает bat. Возвращает готовую командную строку.</summary>
-    public string BuildArgs(string zapretDir, string gameMode, string youtubeWs, out string problem)
+    public string BuildArgs(string zapretDir, string gameMode, string youtubeWs, string tcpPorts, string udpPorts, out string problem)
     {
         string bin = Path.Combine(zapretDir, "bin") + "\\";
         string lists = Path.Combine(zapretDir, "lists") + "\\";
         string lua = Path.Combine(zapretDir, "lua") + "\\";
 
-        // как в service.bat: при выключенном фильтре порт-заглушка 12
+        // как в service.bat: при выключенном фильтре порт-заглушка 12, общий %GameFilter% берёт диапазон TCP (для udp — UDP)
         string tcp = "12", udp = "12", any = "12";
-        const string range = "1024-65535";
+        tcpPorts = NormalizePorts(tcpPorts) ?? DefaultGamePorts;
+        udpPorts = NormalizePorts(udpPorts) ?? DefaultGamePorts;
         switch (gameMode)
         {
-            case "all": tcp = range; udp = range; any = range; break;
-            case "tcp": tcp = range; any = range; break;
-            case "udp": udp = range; any = range; break;
+            case "all": tcp = tcpPorts; udp = udpPorts; any = tcpPorts; break;
+            case "tcp": tcp = tcpPorts; any = tcpPorts; break;
+            case "udp": udp = udpPorts; any = udpPorts; break;
         }
 
         string a = RawArgs;

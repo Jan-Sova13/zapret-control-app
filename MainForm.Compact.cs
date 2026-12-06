@@ -109,6 +109,7 @@ public partial class MainForm
         btnGameHelp.Anchor = AnchorStyles.Top | AnchorStyles.Left;
         strategyRow.Controls.Add(cbStrategy);
         strategyRow.Controls.Add(cbGame);
+        strategyRow.Controls.Add(cbIpset);
         strategyRow.Controls.Add(btnGameHelp);
 
         lblWarn.Padding = Ui.Pad(Ui.Margin, 0, 8, 0);

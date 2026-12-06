@@ -19,6 +19,20 @@ public partial class MainForm : Form
         "  если знаете, какой протокол использует игра.\n" +
         "• Лишняя обработка может чуть увеличить пинг и иногда\n" +
         "  мешать другим программам.\n" +
+        "• Порты можно изменить на вкладке «Настройки».\n" +
+        "\n" +
+        "Список IP-адресов (IPSet)\n" +
+        "\n" +
+        "Игровой фильтр применяется только к адресам из списка IPSet.\n" +
+        "Поэтому режим списка важен для игр (список также влияет\n" +
+        "на обход по IP для обычного веб-трафика):\n" +
+        "• none — в списке только заглушка: игровой фильтр ничего не делает.\n" +
+        "• any — список пуст: обработка действует на любые адреса.\n" +
+        "• loaded — полный список подсетей из Zapret.\n" +
+        "\n" +
+        "Выбор появляется рядом с игровым фильтром, когда фильтр включён\n" +
+        "или режим списка отличается от none. После обновления Zapret режим\n" +
+        "сохраняется. При смене режима включённый обход перезапускается.\n" +
         "\n" +
         "Если игры работают нормально — оставьте «выкл».";
 
@@ -46,7 +60,7 @@ public partial class MainForm : Form
     SplitButton btnGitHub;
     SwitchToggle swAdvanced;
     Label lblStatus, lblSub, lblWarn, lblNewVersion, lblZapretNew, lblStrategy;
-    Dropdown cbStrategy, cbGame, cbTheme;
+    Dropdown cbStrategy, cbGame, cbIpset, cbTheme;
     TabStrip tabs;
     Panel[] pages;
     ScrollText txtLog;
@@ -74,6 +88,8 @@ public partial class MainForm : Form
 
         runner.Log += s => { RememberOutput(s); AddLog(s); };
         runner.YoutubeWs = cfg.YoutubeWs;
+        runner.GameTcpPorts = cfg.GameTcpPorts;
+        runner.GameUdpPorts = cfg.GameUdpPorts;
         runner.Stopped += () => SafeInvoke(OnRunnerStopped);
         SystemEvents.SessionEnding += (s, e) => Shutdown();
 
@@ -196,6 +212,38 @@ public partial class MainForm : Form
 
     Strategy SelectedStrategy() => cbStrategy?.SelectedItem as Strategy;
     string GameMode() => (cbGame?.SelectedItem as Opt)?.Value ?? "off";
+
+    /// <summary>Выбор IPSet показывается рядом с игровым фильтром, пока тот включён или режим списка не по умолчанию.</summary>
+    void UpdateIpsetUi()
+    {
+        if (cbIpset == null) return;
+        bool valid = Strategy.IsValidZapretDir(cfg.ZapretPath);
+        string status = valid ? Ipset.Status(cfg.ZapretPath) : Ipset.None;
+        bool was = loading;
+        loading = true;
+        try { cbIpset.SelectedIndex = Math.Max(0, cbIpset.Items.Cast<Opt>().ToList().FindIndex(o => o.Value == status)); }
+        finally { loading = was; }
+        cbIpset.Visible = valid && (GameMode() != "off" || status != Ipset.None);
+    }
+
+    void OnIpsetChanged()
+    {
+        if (loading || !(cbIpset.SelectedItem is Opt o)) return;
+        string err = editors.Any(x => x.Dirty && x.Name.Equals("ipset-all.txt", StringComparison.OrdinalIgnoreCase))
+            ? "В списке ipset-all.txt есть несохранённые правки. Сначала сохраните или отмените их на вкладке «Списки»."
+            : Ipset.Set(cfg.ZapretPath, o.Value);
+        if (err != null)
+        {
+            AddLog("IPSet: " + err);
+            MessageBox.Show(err, AppSettings.AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            UpdateIpsetUi();
+            return;
+        }
+        AddLog("Режим IPSet: " + o.Value + (runner.IsRunning ? " (обход перезапускается)" : "") + ".");
+        if (listsLoaded && !AnyListDirty) ReloadListFiles(true);
+        UpdateIpsetUi();
+        RestartIfRunning();
+    }
 
     void TogglePower()
     {
@@ -446,12 +494,21 @@ public partial class MainForm : Form
             if (loading) return;
             cfg.GameFilter = GameMode();
             cfg.Save();
+            UpdateIpsetUi();
             RestartIfRunning();
         };
 
+        cbIpset = Drop(210);
+        cbIpset.Margin = Ui.Pad(0, 0, 10, 0);
+        cbIpset.Visible = false;
+        cbIpset.Items.Add(new Opt { Text = "IPSet: none (заглушка)", Value = Ipset.None });
+        cbIpset.Items.Add(new Opt { Text = "IPSet: any (все адреса)", Value = Ipset.Any });
+        cbIpset.Items.Add(new Opt { Text = "IPSet: loaded (список)", Value = Ipset.Loaded });
+        cbIpset.SelectedIndexChanged += (s, e) => OnIpsetChanged();
+
         btnGameHelp = HelpBtn("Игровой фильтр", GameFilterHelp);
 
-        row.Controls.AddRange(new Control[] { l1, cbStrategy, cbGame, btnGameHelp });
+        row.Controls.AddRange(new Control[] { l1, cbStrategy, cbGame, cbIpset, btnGameHelp });
         info.Controls.Add(row, 0, 2);
         info.SetColumnSpan(row, 3);
         h.Controls.Add(info, 1, 0);
@@ -669,6 +726,7 @@ public partial class MainForm : Form
                     ? "Установлена версия: " + (v ?? "неизвестно") + (v2 ? "  ·  ядро zapret2" : "") + "  ·  стратегий: " + strategies.Count
                     : "Zapret в этой папке не найден";
             if (cbYoutubeWs != null) cbYoutubeWs.Enabled = v2;
+            UpdateIpsetUi();
         }
         finally { loading = was; }
         listsLoaded = false;

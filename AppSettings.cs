@@ -12,6 +12,8 @@ public class AppSettings
     public string Strategy { get; set; } = "";
     public string GameFilter { get; set; } = "off";   // off | all | tcp | udp
     public string YoutubeWs { get; set; } = ZapretControlApp.Strategy.DefaultYoutubeWs;   // disabled | ws-fake | ws-disorder | ws-disorder2
+    public string GameTcpPorts { get; set; } = ZapretControlApp.Strategy.DefaultGamePorts;
+    public string GameUdpPorts { get; set; } = ZapretControlApp.Strategy.DefaultGamePorts;
     public string Theme { get; set; } = "dark";       // dark | light | green
     public bool AutoStartApp { get; set; }
     public bool StartInTray { get; set; }
@@ -94,6 +96,8 @@ public class AppSettings
         if (CustomDomains == null) CustomDomains = new List<string>();
         if (Theme != "light" && Theme != "green") Theme = "dark";
         if (!ZapretControlApp.Strategy.YoutubeWsModes.Any(m => m.Value == YoutubeWs)) YoutubeWs = ZapretControlApp.Strategy.DefaultYoutubeWs;
+        GameTcpPorts = ZapretControlApp.Strategy.NormalizePorts(GameTcpPorts) ?? ZapretControlApp.Strategy.DefaultGamePorts;
+        GameUdpPorts = ZapretControlApp.Strategy.NormalizePorts(GameUdpPorts) ?? ZapretControlApp.Strategy.DefaultGamePorts;
         if (Notifications != "off" && Notifications != "all" && Notifications != "offhide") Notifications = "important";
         if (WatchIntervalMin != 0 && WatchIntervalMin != 2 && WatchIntervalMin != 10) WatchIntervalMin = 5;
         if (OnProblems != "once" && OnProblems != "ten") OnProblems = "report";

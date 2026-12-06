@@ -100,13 +100,16 @@ public static class Updater
         // 1. Освобождаем драйвер, чтобы не было блокировки WinDivert64.sys
         Runner.CleanupDriver();
 
-        // 2. Сохраняем свои списки и делаем бэкап старых lists в AppData
+        // 2. Сохраняем свои списки и режим IPSet, делаем бэкап старых lists в AppData
         var keep = new Dictionary<string, byte[]>();
         string lists = Path.Combine(target, "lists");
+        string ipsetMode = Ipset.Status(target);
+        byte[] ipsetOld = null;
         if (Directory.Exists(lists))
         {
             foreach (var f in Directory.GetFiles(lists, "*-user.txt"))
                 keep[Path.GetFileName(f)] = File.ReadAllBytes(f);
+            if (ipsetMode == Ipset.Loaded) ipsetOld = File.ReadAllBytes(Path.Combine(lists, "ipset-all.txt"));
 
             string backup = Path.Combine(AppSettings.Dir, "backup", DateTime.Now.ToString("yyyyMMdd-HHmmss"), "lists");
             try { CopyDir(lists, backup); log("Бэкап старых списков: " + backup); } catch { }
@@ -123,9 +126,15 @@ public static class Updater
         // 4. Копируем новое
         CopyDir(newRoot, target);
 
-        // 5. Возвращаем свои списки
+        // 5. Возвращаем свои списки и режим IPSet
         Directory.CreateDirectory(lists);
         foreach (var kv in keep) File.WriteAllBytes(Path.Combine(lists, kv.Key), kv.Value);
+        if (ipsetMode != Ipset.None)
+        {
+            string err = Ipset.Set(target, ipsetMode);
+            if (err != null && ipsetOld != null) { File.WriteAllBytes(Path.Combine(lists, "ipset-all.txt"), ipsetOld); err = null; }
+            log(err == null ? "Режим IPSet сохранён: " + ipsetMode + "." : "Режим IPSet вернуть не удалось: " + err);
+        }
     }
 
     static void CopyDir(string src, string dst)

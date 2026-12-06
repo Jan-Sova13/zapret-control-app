@@ -1,4 +1,4 @@
-using System.Net.NetworkInformation;
+﻿using System.Net.NetworkInformation;
 using Microsoft.Win32;
 
 namespace ZapretControlApp;
@@ -266,7 +266,7 @@ public partial class MainForm
         return baseline == null ? list : list.Where(t => baseline.Contains(t.Group ?? t.Domain)).ToList();
     }
 
-    static List<string> FailNames(List<(Target Target, bool Ok)> failed)
+    static List<string> FailNames(List<CheckItem> failed)
     {
         var names = new List<string>();
         foreach (var f in failed)
@@ -277,7 +277,7 @@ public partial class MainForm
         return names;
     }
 
-    static string FailText(List<(Target Target, bool Ok)> failed)
+    static string FailText(List<CheckItem> failed)
     {
         var names = FailNames(failed);
         return string.Join(", ", names) + (names.Count == 1 ? " не отвечает" : " не отвечают");
@@ -323,7 +323,7 @@ public partial class MainForm
                     return;
                 }
 
-                var res = targets.Count > 0 ? await Tester.Check(targets, ct) : new List<(Target Target, bool Ok)>();
+                var res = targets.Count > 0 ? await Tester.Check(targets, ct) : new List<CheckItem>();
                 var failed = res.Where(x => !x.Ok).ToList();
                 if (!runner.IsRunning || restarting) return;
 
@@ -332,7 +332,7 @@ public partial class MainForm
                 {
                     baseline = new HashSet<string>(res.Where(x => x.Ok).Select(x => x.Target.Group ?? x.Target.Domain));
                     if (failed.Count > 0) AddLog("Не отвечали с самого запуска и не учитываются в проверке: " + string.Join(", ", FailNames(failed)) + ".");
-                    failed = new List<(Target Target, bool Ok)>();
+                    failed = new List<CheckItem>();
                 }
 
                 if (failed.Count == 0)

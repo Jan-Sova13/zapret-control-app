@@ -13,9 +13,9 @@
     <ApplicationIcon>app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationHighDpiMode>SystemAware</ApplicationHighDpiMode>
-    <Version>2.4.0</Version>
+    <Version>2.5.0</Version>
 
-    <!-- Один .exe без установки .NET -->
+    <!-- РћРґРёРЅ .exe Р±РµР· СѓСЃС‚Р°РЅРѕРІРєРё .NET -->
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>

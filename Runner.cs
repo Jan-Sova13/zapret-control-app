@@ -20,6 +20,10 @@ public class Runner
     /// <summary>Режим YouTube WS для стратегий Zapret 2.</summary>
     public string YoutubeWs { get; set; } = Strategy.DefaultYoutubeWs;
 
+    /// <summary>Порты игрового фильтра (диапазоны через запятую).</summary>
+    public string GameTcpPorts { get; set; } = Strategy.DefaultGamePorts;
+    public string GameUdpPorts { get; set; } = Strategy.DefaultGamePorts;
+
     /// <summary>true — winws сообщил, что перехват пакетов запущен; false — готовность не подтверждена, нужна пауза.</summary>
     public bool Ready { get; private set; }
 
@@ -39,7 +43,7 @@ public class Runner
         Ready = false;
         if (IsRunning) Stop(false);
 
-        string args = st.BuildArgs(zapretDir, gameMode, YoutubeWs, out string problem);
+        string args = st.BuildArgs(zapretDir, gameMode, YoutubeWs, GameTcpPorts, GameUdpPorts, out string problem);
         if (problem != null) { error = problem; return false; }
 
         string exe = Path.Combine(zapretDir, "bin", st.Exe);
