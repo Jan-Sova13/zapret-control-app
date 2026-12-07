@@ -17,15 +17,18 @@ public class TestResult
     public int Order;
     public List<string> FailedGroups = new List<string>();   // короткие имена сервисов (YT, Disc…)
     public List<string> FailedCustom = new List<string>();   // свои домены, которые не открылись
+    public List<string> FailedDomains = new List<string>();  // все не открывшиеся обязательные адреса, для подсказки
+    public List<string> FailedOptional = new List<string>(); // не открывшиеся необязательные адреса: на итог не влияют
     public List<string> OnlyTls12 = new List<string>();      // сервисы и домены, открывшиеся только по TLS 1.2
     public List<string> OnlyTls13 = new List<string>();      // и только по TLS 1.3
 }
 
-/// <summary>Один адрес для проверки. Group — короткое имя сервиса или null для своего домена.</summary>
+/// <summary>Один адрес для проверки. Group — короткое имя сервиса или null для своего домена. Optional — результат не входит в итог.</summary>
 public class Target
 {
     public string Domain;
     public string Group;
+    public bool Optional;
 }
 
 public static class TestTargets
@@ -38,7 +41,7 @@ public static class TestTargets
 
     public static readonly Service[] Services =
     {
-        new Service { Name = "YouTube",   Short = "YT",   Domains = new[] { "www.youtube.com", "youtubei.googleapis.com" } },
+        new Service { Name = "YouTube",   Short = "YT",   Domains = new[] { "www.youtube.com", "i.ytimg.com", "youtubei.googleapis.com" } },
         new Service { Name = "Discord",   Short = "Disc", Domains = new[] { "discord.com", "gateway.discord.gg", "cdn.discordapp.com", "media.discordapp.net" } },
         new Service { Name = "Cloudflare", Short = "CF", Domains = new[] { "cloudflare-ech.com", "cloudflareinsights.com", "cloudflarestream.com" } },
     };
@@ -47,9 +50,12 @@ public static class TestTargets
 
     const string YoutubeShort = "YT", YoutubeVideoHost = "redirector.googlevideo.com";
 
-    /// <summary>Адреса сервиса для проверки. При активном YouTube WS к YouTube добавляется узел googlevideo: видеопоток идёт через него, а не через сайт.</summary>
-    public static IEnumerable<string> DomainsFor(Service svc, bool youtubeWs)
-        => youtubeWs && svc.Short == YoutubeShort ? svc.Domains.Append(YoutubeVideoHost) : svc.Domains;
+    /// <summary>Адреса сервиса для проверки. При активном YouTube WS к YouTube добавляется необязательный узел googlevideo: видеопоток идёт через него, но редиректор отвечает нестабильно, поэтому его отказ на итог не влияет.</summary>
+    public static IEnumerable<Target> TargetsFor(Service svc, bool youtubeWs)
+    {
+        foreach (var d in svc.Domains) yield return new Target { Domain = d, Group = svc.Short };
+        if (youtubeWs && svc.Short == YoutubeShort) yield return new Target { Domain = YoutubeVideoHost, Group = svc.Short, Optional = true };
+    }
 }
 
 public static class Tester

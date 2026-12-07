@@ -68,6 +68,7 @@ public static class DeepProbes
         {
             Page("Главная", "https://www.youtube.com/", 524288),
             Bulk("Скрипт плеера", "Главная", "\"jsUrl\":\"(/s/player/[^\"]+\\.js)\"", "https://www.youtube.com"),
+            new ProbeSpec { Label = "Картинка", Kind = ProbeKind.Download, Url = "https://i.ytimg.com/vi/jNQXAC9IVRw/hqdefault.jpg", Cap = BulkCap },
         },
         ["Disc"] = new[]
         {

@@ -115,7 +115,7 @@ public partial class MainForm
         Rows(right, Abs(26), Fill());
         right.Controls.Add(Lbl("Результаты (двойной клик — выбрать стратегию):", Muted), 0, 0);
         lbResults = new TipList { Dock = DockStyle.Fill, Font = Fonts.Mono, BackColor = Field, ForeColor = TextC, RowHeight = Ui.S(26), Margin = Padding.Empty };
-        lbResults.TipFor = i => i >= 0 && i < resultView.Count ? (resultView[i] is DeepResult d ? d.Tip : RowText(resultView[i])) : "";
+        lbResults.TipFor = i => i >= 0 && i < resultView.Count ? (resultView[i] is DeepResult d ? d.Tip : TipText(resultView[i])) : "";
         lbResults.ItemActivated += (s, e) => ApplySelectedResult();
         right.Controls.Add(lbResults, 0, 1);
         body.Controls.Add(right, 1, 0);
@@ -305,8 +305,7 @@ public partial class MainForm
         for (int i = 0; i < chkServices.Length; i++)
         {
             if (!chkServices[i].Checked) continue;
-            var svc = TestTargets.Services[i];
-            foreach (var d in TestTargets.DomainsFor(svc, ws)) list.Add(new Target { Domain = d, Group = svc.Short });
+            list.AddRange(TestTargets.TargetsFor(TestTargets.Services[i], ws));
         }
         foreach (var d in custom)
             if (!list.Any(x => x.Domain == d)) list.Add(new Target { Domain = d, Group = null });
@@ -328,11 +327,18 @@ public partial class MainForm
 
     TestResult MakeResult(string name, Strategy st, int order, List<CheckItem> checks)
     {
-        var res = new TestResult { Name = name, Strategy = st, Order = order, Total = checks.Count, Ok = checks.Count(x => x.Ok) };
+        var res = new TestResult { Name = name, Strategy = st, Order = order };
         foreach (var item in checks)
         {
+            if (item.Target.Optional)
+            {
+                if (!item.Ok) res.FailedOptional.Add(item.Target.Domain);
+                continue;
+            }
+            res.Total++;
             if (item.Ok)
             {
+                res.Ok++;
                 if (item.OnlyTls != null)
                 {
                     string label = item.Target.Group ?? item.Target.Domain;
@@ -341,6 +347,7 @@ public partial class MainForm
                 }
                 continue;
             }
+            res.FailedDomains.Add(item.Target.Domain);
             if (item.Target.Group == null) res.FailedCustom.Add(item.Target.Domain);
             else if (!res.FailedGroups.Contains(item.Target.Group)) res.FailedGroups.Add(item.Target.Group);
         }
@@ -439,7 +446,7 @@ public partial class MainForm
                 if (!runner.Start(cfg.ZapretPath, st, GameMode(), out string err))
                 {
                     AddLog("Автоподбор: «" + st.Name + "» не запустилась: " + err);
-                    res = new TestResult { Name = st.Name, Strategy = st, Ok = 0, Total = targets.Count, Note = "не запустилась", Order = n };
+                    res = new TestResult { Name = st.Name, Strategy = st, Ok = 0, Total = targets.Count(t => !t.Optional), Note = "не запустилась", Order = n };
                 }
                 else
                 {
@@ -560,6 +567,15 @@ public partial class MainForm
             if (r.OnlyTls13.Count > 0) tail.Append("   ⚠ только TLS 1.3: ").Append(string.Join(", ", r.OnlyTls13));
         }
         return mark + " " + r.Ok + "/" + r.Total + "  " + r.Name + tail;
+    }
+
+    /// <summary>Подсказка к строке быстрой проверки: сама строка и список не открывшихся адресов.</summary>
+    static string TipText(TestResult r)
+    {
+        var sb = new StringBuilder(RowText(r));
+        if (r.FailedDomains.Count > 0) sb.Append("\nНе открылись: ").Append(string.Join(", ", r.FailedDomains));
+        if (r.FailedOptional.Count > 0) sb.Append("\nНе открылись (необязательные, на итог не влияют): ").Append(string.Join(", ", r.FailedOptional));
+        return sb.ToString();
     }
 
     void RenderResults(bool sorted)
