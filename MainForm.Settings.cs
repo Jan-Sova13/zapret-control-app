@@ -68,10 +68,33 @@ public partial class MainForm
         b.Click += (s, e) => ShowInfo(title, text);
         return b;
     }
-    Check chkAutoStart, chkTray, chkStartBypass, chkTimestamps, chkAutoUpdate;
+    Check chkAutoStart, chkTray, chkStartBypass, chkTimestamps, chkAutoUpdate, chkAutoZapret;
     Dropdown cbNotify, cbYoutubeWs;
     Label lblVersion;
     readonly List<Control> advSettings = new List<Control>();
+
+    const int OptionWidth = 320, OptionHelpGap = 10;
+
+    /// <summary>Поля TCP и UDP заканчиваются на правом краю выпадающих списков, а общая кнопка «?» стоит между строками на одной вертикали с остальными.</summary>
+    Panel PortsBlock()
+    {
+        int labelW = Ui.S(48), pitch = Ui.S(46), top = Ui.S(3), fieldH = Ui.S(34);
+        var p = new Panel { BackColor = Bg, Height = top + pitch + fieldH + Ui.S(3), Margin = Ui.Pad(0, 0, 0, 4) };
+        var rows = new[] { ("TCP", txtGameTcp), ("UDP", txtGameUdp) };
+        for (int i = 0; i < rows.Length; i++)
+        {
+            int y = top + i * pitch;
+            var l = Lbl(rows[i].Item1, Muted);
+            l.Location = new Point(0, y + Ui.S(5));
+            rows[i].Item2.SetBounds(labelW, y, Ui.S(OptionWidth) - labelW, fieldH);
+            p.Controls.Add(l);
+            p.Controls.Add(rows[i].Item2);
+        }
+        var hb = HelpBtn("Порты игрового фильтра", GamePortsHelp);
+        hb.Location = new Point(Ui.S(OptionWidth + OptionHelpGap), top + (pitch + fieldH - hb.Height) / 2);
+        p.Controls.Add(hb);
+        return p;
+    }
 
     Panel BuildPageSettings()
     {
@@ -140,19 +163,34 @@ public partial class MainForm
         chkTimestamps.Checked = cfg.ManageTimestamps;
         chkTimestamps.CheckedChanged += (s, e) => { if (!loading) { cfg.ManageTimestamps = chkTimestamps.Checked; cfg.Save(); } };
 
-        chkAutoUpdate = Chk("Автоматически проверять обновления программы и Zapret (при запуске и раз в сутки)");
+        chkAutoUpdate = Chk("Автоматически проверять обновления программы (при запуске и раз в сутки)");
         chkAutoUpdate.Checked = cfg.AutoCheckUpdates;
-        chkAutoUpdate.CheckedChanged += (s, e) => { if (!loading) { cfg.AutoCheckUpdates = chkAutoUpdate.Checked; cfg.Save(); } };
+        chkAutoUpdate.CheckedChanged += (s, e) =>
+        {
+            if (loading) return;
+            cfg.AutoCheckUpdates = chkAutoUpdate.Checked;
+            cfg.Save();
+            if (cfg.AutoCheckUpdates) _ = BackgroundUpdateCheckAsync();
+        };
 
-        foreach (var chk in new[] { chkAutoStart, chkTray, chkStartBypass, chkTimestamps, chkAutoUpdate })
+        chkAutoZapret = Chk("Автоматически проверять обновления Zapret (при запуске и раз в сутки)");
+        chkAutoZapret.Checked = cfg.AutoCheckZapret;
+        chkAutoZapret.CheckedChanged += (s, e) =>
+        {
+            if (loading) return;
+            cfg.AutoCheckZapret = chkAutoZapret.Checked;
+            cfg.Save();
+            if (cfg.AutoCheckZapret) _ = BackgroundUpdateCheckAsync();
+        };
+
+        foreach (var chk in new[] { chkAutoStart, chkTray, chkStartBypass, chkTimestamps, chkAutoUpdate, chkAutoZapret })
         {
             chk.Margin = new Padding(chk.Margin.Left, 0, 0, Ui.S(8));
             c.Controls.Add(chk);
         }
         advSettings.Add(chkTimestamps);
-        advSettings.Add(chkAutoUpdate);
 
-        cbYoutubeWs = Drop(320);
+        cbYoutubeWs = Drop(OptionWidth);
         foreach (var m in Strategy.YoutubeWsModes) cbYoutubeWs.Items.Add(new Opt { Text = m.Text, Value = m.Value });
         cbYoutubeWs.SelectedIndex = Math.Max(0, cbYoutubeWs.Items.Cast<Opt>().ToList().FindIndex(o => o.Value == cfg.YoutubeWs));
         cbYoutubeWs.SelectedIndexChanged += (s, e) =>
@@ -167,21 +205,22 @@ public partial class MainForm
         c.Controls.Add(OptionRow(null, cbYoutubeWs, YoutubeWsHelp, "Режим YouTube WS"));
 
         txtGameTcp = Input(false);
-        txtGameTcp.Width = Ui.S(260);
         txtGameTcp.Text = cfg.GameTcpPorts;
         txtGameUdp = Input(false);
-        txtGameUdp.Width = Ui.S(260);
         txtGameUdp.Text = cfg.GameUdpPorts;
         foreach (var (box, tcp) in new[] { (txtGameTcp, true), (txtGameUdp, false) })
         {
             box.Box.Leave += (s, e) => ApplyGamePorts(tcp);
             box.Box.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { ApplyGamePorts(tcp); e.SuppressKeyPress = true; } };
         }
-        c.Controls.Add(Caption("Порты игрового фильтра (по умолчанию " + Strategy.DefaultGamePorts + "):", Fonts.Body, Muted, 28));
-        c.Controls.Add(OptionRow("TCP", txtGameTcp, GamePortsHelp, "Порты игрового фильтра"));
-        c.Controls.Add(OptionRow("UDP", txtGameUdp));
+        var portsCaption = Caption("Порты игрового фильтра (по умолчанию " + Strategy.DefaultGamePorts + "):", Fonts.Body, Muted, 28);
+        var portsBlock = PortsBlock();
+        c.Controls.Add(portsCaption);
+        c.Controls.Add(portsBlock);
+        advSettings.Add(portsCaption);
+        advSettings.Add(portsBlock);
 
-        cbNotify = Drop(320);
+        cbNotify = Drop(OptionWidth);
         cbNotify.Items.Add(new Opt { Text = "Все", Value = "all" });
         cbNotify.Items.Add(new Opt { Text = "Только важные", Value = "important" });
         cbNotify.Items.Add(new Opt { Text = "Выключены", Value = "off" });
@@ -301,7 +340,7 @@ public partial class MainForm
     {
         bool install = !ZapretInstalled;
         string path = cfg.ZapretPath;
-        string title = install ? "Установить Zapret" : "Обновить Zapret";
+        string title = install ? "Установить Zapret" : zapretReinstall ? "Переустановить Zapret" : "Обновить Zapret";
 
         if (install)
         {
@@ -321,8 +360,9 @@ public partial class MainForm
         else
         {
             var ask = MessageBox.Show(
-                "Будут скачаны последние файлы Zapret с GitHub и заменены папки bin, lists, utils и все .bat в:\n" + path +
-                "\n\nВаши списки *-user.txt сохранятся, старые списки уйдут в бэкап. Версия не сверяется — обновление будет всегда. Продолжить?",
+                (zapretReinstall ? "Установлена последняя версия. Файлы Zapret будут скачаны и установлены заново: " : "Будут скачаны последние файлы Zapret с GitHub и заменены ") +
+                "папки bin, lists, utils и все .bat в:\n" + path +
+                "\n\nВаши списки *-user.txt сохранятся, старые списки уйдут в бэкап. Версия не сверяется — замена будет всегда. Продолжить?",
                 title, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
             if (ask != DialogResult.Yes) return;
         }

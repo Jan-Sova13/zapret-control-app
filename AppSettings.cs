@@ -5,7 +5,7 @@ namespace ZapretControlApp;
 public class AppSettings
 {
     public const string AppName = "Zapret Control App";
-    const int CurrentSettingsVersion = 2;
+    const int CurrentSettingsVersion = 3;
     static readonly string[] DefaultServices = { "YouTube", "Discord", "Cloudflare" };
 
     public string ZapretPath { get; set; } = "";
@@ -46,8 +46,9 @@ public class AppSettings
     public string LastAutoAt { get; set; } = "";
     public string LastAutoResult { get; set; } = "";
 
-    // обновление программы
+    // обновления
     public bool AutoCheckUpdates { get; set; } = true;
+    public bool AutoCheckZapret { get; set; } = true;
     public string SkippedVersion { get; set; } = "";
     public string NotifiedVersion { get; set; } = "";
 
@@ -75,6 +76,7 @@ public class AppSettings
                     s.Normalize();
                     if (s.SettingsVersion < CurrentSettingsVersion)
                     {
+                        if (s.SettingsVersion < 3) s.AutoCheckZapret = s.AutoCheckUpdates;
                         s.SettingsVersion = CurrentSettingsVersion;
                         s.Save();
                     }

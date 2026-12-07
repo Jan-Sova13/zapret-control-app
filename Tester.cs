@@ -38,12 +38,18 @@ public static class TestTargets
 
     public static readonly Service[] Services =
     {
-        new Service { Name = "YouTube",   Short = "YT",   Domains = new[] { "www.youtube.com", "i.ytimg.com", "youtubei.googleapis.com" } },
+        new Service { Name = "YouTube",   Short = "YT",   Domains = new[] { "www.youtube.com", "youtubei.googleapis.com" } },
         new Service { Name = "Discord",   Short = "Disc", Domains = new[] { "discord.com", "gateway.discord.gg", "cdn.discordapp.com", "media.discordapp.net" } },
         new Service { Name = "Cloudflare", Short = "CF", Domains = new[] { "cloudflare-ech.com", "cloudflareinsights.com", "cloudflarestream.com" } },
     };
 
     public static string[] ServiceNames => Services.Select(s => s.Name).ToArray();
+
+    const string YoutubeShort = "YT", YoutubeVideoHost = "redirector.googlevideo.com";
+
+    /// <summary>Адреса сервиса для проверки. При активном YouTube WS к YouTube добавляется узел googlevideo: видеопоток идёт через него, а не через сайт.</summary>
+    public static IEnumerable<string> DomainsFor(Service svc, bool youtubeWs)
+        => youtubeWs && svc.Short == YoutubeShort ? svc.Domains.Append(YoutubeVideoHost) : svc.Domains;
 }
 
 public static class Tester

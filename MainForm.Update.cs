@@ -20,8 +20,9 @@ public partial class MainForm
     /// <summary>Тихая проверка: без релизов, без сети и при ошибках ничего не показывает.</summary>
     async Task BackgroundUpdateCheckAsync()
     {
-        if (!cfg.AutoCheckUpdates || shuttingDown) return;
-        _ = CheckZapretVersionAsync();
+        if (shuttingDown) return;
+        if (cfg.AutoCheckZapret) _ = CheckZapretVersionAsync();
+        if (!cfg.AutoCheckUpdates) return;
         var r = await AppUpdate.CheckAsync(CancellationToken.None);
         if (shuttingDown || IsDisposed || r.Status != UpdateStatus.Available) return;
         availableUpdate = r.Info;
@@ -240,7 +241,7 @@ public partial class MainForm
             (".\nОболочка для ", null),
             ("Zapret (Flowseal/zapret-discord-youtube)", "https://github.com/Flowseal/zapret-discord-youtube"),
             (": запускает winws, подбирает стратегии, следит за работой Zapret. " +
-             "Сам Zapret — отдельный проект, устанавливается и обновляется кнопкой «Установить Zapret» / «Обновить Zapret».\n\n" +
+             "Сам Zapret — отдельный проект, устанавливается и обновляется кнопкой «Установить Zapret» / «Обновить Zapret» / «Переустановить Zapret».\n\n" +
              "Что программа делает в системе:\n" +
              "• Хранит настройки (в том числе тему и режим интерфейса), журнал сбоев crash.log, бэкапы списков и временные файлы обновления в %AppData%\\Zapret Control App. Всё это удаляется кнопкой «Удалить все настройки» (продвинутый режим).\n" +
              "• Пока Zapret включён: работает winws и загружен драйвер WinDivert. При выключении, закрытии или падении программы winws завершается, драйвер выгружается.\n" +
@@ -249,7 +250,7 @@ public partial class MainForm
              "• Сторожевой режим (включён по умолчанию): пока Zapret включён, раз в несколько минут открывает 2–4 сайта выбранных сервисов; после сна, смены сети или падения winws перезапускает Zapret. Настройки системы при этом не меняются.\n" +
              "• Значок в трее и уведомления Windows показывают состояние и важные события; значок можно убрать в настройках.\n" +
              "• Диагностика только читает состояние системы (процессы, службы, реестр, DNS, время) и ничего не меняет.\n" +
-             "• Сеть: запросы к сайтам для проверок; к api.github.com и github.com — для проверки и загрузки обновлений программы и Zapret (при запуске и раз в сутки, можно отключить) и для окна «Что нового» (по открытию). Zapret скачивается только по кнопкам «Установить Zapret» и «Обновить Zapret».\n" +
+             "• Сеть: запросы к сайтам для проверок; к api.github.com и github.com — для проверки и загрузки обновлений программы и Zapret (при запуске и раз в сутки, можно отключить) и для окна «Что нового» (по открытию). Zapret скачивается только по кнопкам «Установить Zapret», «Обновить Zapret» и «Переустановить Zapret».\n" +
              "• Обновление программы: по кнопке «Установить и перезапустить» новый exe скачивается в %AppData%\\Zapret Control App\\update, проверяется контрольная сумма, после выхода из программы текущий exe заменяется.\n" +
              "• Hosts, настройки DNS, службы Windows и реестр не меняются (кроме временной службы драйвера WinDivert и задачи автозапуска).", null),
         }, AccentLight);

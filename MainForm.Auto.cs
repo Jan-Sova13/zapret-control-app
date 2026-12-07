@@ -295,14 +295,18 @@ public partial class MainForm
         RefreshTray();
     }
 
+    /// <summary>YouTube WS действует только в Zapret 2.0.0 и новее (ядро zapret2) и только если режим не «Выключен».</summary>
+    bool YoutubeWsActive => cfg.YoutubeWs != "disabled" && strategies.Any(s => s.IsV2);
+
     List<Target> BuildTargets(List<string> custom)
     {
         var list = new List<Target>();
+        bool ws = YoutubeWsActive;
         for (int i = 0; i < chkServices.Length; i++)
         {
             if (!chkServices[i].Checked) continue;
             var svc = TestTargets.Services[i];
-            foreach (var d in svc.Domains) list.Add(new Target { Domain = d, Group = svc.Short });
+            foreach (var d in TestTargets.DomainsFor(svc, ws)) list.Add(new Target { Domain = d, Group = svc.Short });
         }
         foreach (var d in custom)
             if (!list.Any(x => x.Domain == d)) list.Add(new Target { Domain = d, Group = null });

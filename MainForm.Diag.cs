@@ -66,9 +66,10 @@ public partial class MainForm
         }
 
         var targets = new List<Target>();
+        bool ws = YoutubeWsActive;
         foreach (var svc in TestTargets.Services)
             if (cfg.TestServices.Contains(svc.Name))
-                foreach (var dom in svc.Domains) targets.Add(new Target { Domain = dom, Group = svc.Short });
+                foreach (var dom in TestTargets.DomainsFor(svc, ws)) targets.Add(new Target { Domain = dom, Group = svc.Short });
         foreach (var dom in cfg.CustomDomains)
             if (!targets.Any(x => x.Domain == dom)) targets.Add(new Target { Domain = dom });
 

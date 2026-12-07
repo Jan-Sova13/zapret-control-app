@@ -24,15 +24,21 @@ public partial class MainForm
 
     bool ZapretInstalled => Strategy.IsValidZapretDir(cfg.ZapretPath);
 
-    /// <summary>Кнопка в шапке: «Установить Zapret», если его нет в выбранной папке, и «Обновить Zapret», если вышла новая версия. В настройках кнопка видна всегда.</summary>
+    /// <summary>Установлена последняя известная версия: кнопка в настройках предлагает переустановку.</summary>
+    bool zapretReinstall;
+
+    /// <summary>Кнопка в шапке: «Установить Zapret», если его нет в выбранной папке, и «Обновить Zapret», если вышла новая версия. В настройках кнопка видна всегда, а при актуальной версии называется «Переустановить Zapret».</summary>
     void RefreshZapretUpdateUi()
     {
         if (headerInfo == null) return;
         bool installed = ZapretInstalled;
         string cur = installed ? Strategy.ReadVersion(cfg.ZapretPath) : null;
-        bool outdated = installed && TryVer(zapretLatest, out var latest) && TryVer(cur, out var now) && latest > now;
+        Version latest = null, now = null;
+        bool known = installed && TryVer(zapretLatest, out latest) && TryVer(cur, out now);
+        bool outdated = known && latest > now;
+        zapretReinstall = known && !outdated;
         bool show = !installed || outdated;
-        string caption = installed ? "Обновить Zapret" : "Установить Zapret";
+        string caption = !installed ? "Установить Zapret" : zapretReinstall ? "Переустановить Zapret" : "Обновить Zapret";
         btnUpdate.Text = btnUpdateSettings.Text = caption;
         btnUpdate.Visible = lblZapretNew.Visible = show;
         lblZapretNew.Text = installed ? "Вышла новая версия" : "Zapret не найден";
